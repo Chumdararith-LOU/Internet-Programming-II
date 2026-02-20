@@ -13,6 +13,11 @@ import { TaskService } from './task.service';
 export class TasksController {
   constructor(private readonly taskService: TaskService) {}
 
+  @Get('/')
+  getTasks() {
+    return this.taskService.getTasks();
+  }
+
   @Get('/:id')
   getTask(@Param('id') id: string) {
     return this.taskService.getTask(id);

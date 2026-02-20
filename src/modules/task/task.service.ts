@@ -1,39 +1,37 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Task } from './task.entity';
 
 @Injectable()
 export class TaskService {
+  constructor(
+    @InjectRepository(Task)
+    private tasksRepo: Repository<Task>,
+  ) {}
+
+  getTasks() {
+    return this.tasksRepo.find({ relations: ['user'] });
+  }
+
   getTask(id: string) {
-    console.log(id);
-    return {
-      name: 'Task 1',
-      description: 'Description of Task 1',
-      createdAt: new Date().toISOString(),
-      completedAt: null,
-      userId: 1,
-    };
+    return this.tasksRepo.findOne({ 
+      where: { id: parseInt(id, 10) },
+      relations: ['user'] 
+    });
   }
+
   createTask(body: any) {
-    console.log(body);
-    return {
-      name: 'Task 1',
-      description: 'Description of Task 1',
-      createdAt: new Date().toISOString(),
-      completedAt: null,
-      userId: 1,
-    };
+    const task = this.tasksRepo.create(body);
+    return this.tasksRepo.save(task);
   }
-  updateTask(id: string, body: any) {
-    console.log(body);
-    return {
-      name: 'Task 1',
-      description: 'Description of Task 1',
-      createdAt: new Date().toISOString(),
-      completedAt: null,
-      userId: 1,
-    };
+
+  async updateTask(id: string, body: any) {
+    await this.tasksRepo.update(parseInt(id, 10), body);
+    return this.getTask(id);
   }
+
   deleteTask(id: string) {
-    console.log(id);
-    return { message: 'success' };
+    return this.tasksRepo.delete(parseInt(id, 10));
   }
 }

@@ -4,18 +4,20 @@ import { AppService } from './app.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Receipt } from './receipts/receipts.entity';
 import { ReceiptsModule } from './receipts/receipts.module';
+import { ConfigModule } from '@nestjs/config';
 
 @Module({
   imports: [
+    ConfigModule.forRoot(),
     TypeOrmModule.forRoot({
       type: 'postgres',
-      host: 'localhost',
-      port: 5432,
-      username: 'macbook', 
-      password: '', 
-      database: 'practice2',             
+      host: process.env.DB_HOST, 
+      port: parseInt(process.env.DB_PORT!, 10),
+      username: process.env.DB_USERNAME, 
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_DATABASE,
       entities: [Receipt],
-      synchronize: true, 
+      synchronize: true,
     }),
     ReceiptsModule,
   ],

@@ -14,16 +14,17 @@ async function bootstrap() {
     }),
   );
   app.useGlobalInterceptors(new LoggingInterceptor());
+  app.useGlobalPipes(new ValidationPipe());
 
   app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.TCP,
     options: {
-      host: '0.0.0.0', // Listens on all interfaces (important for Docker)
-      port: 3002,      // Using port 3002 for microservice traffic
+      host: '0.0.0.0', 
+      port: 3002,      
     },
   });
   
-  await app.listen(process.env.PORT ?? 3001);
+  await app.listen(process.env.PORT ?? 3000);
 }
 
 bootstrap();

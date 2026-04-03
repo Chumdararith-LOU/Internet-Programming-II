@@ -7,8 +7,8 @@ export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Post()
-  createHttpOrder(@Body() dto: any) {
-    return this.ordersService.createOrder(dto);
+  createOrder(@Body() body: any) {
+    return this.ordersService.createOrder(body);
   }
 
   @EventPattern('order_created')

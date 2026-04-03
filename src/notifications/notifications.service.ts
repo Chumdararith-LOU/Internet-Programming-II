@@ -1,6 +1,5 @@
 import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { EVENT_PUBLISHER } from 'src/core/tokens';
-import { OrdersService } from 'src/orders/orders.service';
 
 type EventPublisher = { publish: (event: string, payload: any) => void };
 

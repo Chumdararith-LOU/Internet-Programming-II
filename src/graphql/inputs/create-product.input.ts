@@ -6,14 +6,14 @@ export class CreateProductInput {
   @Field()
   @IsString()
   @IsNotEmpty({ message: 'Product name cannot be empty!' })
-  name: string;
+  name!: string;
 
   @Field(() => Float)
   @IsNumber()
   @Min(0.01, { message: 'Price must be greater than zero!' })
-  price: number;
+  price!: number;
 
   @Field(() => ID)
   @IsNumber()
-  categoryId: number;
+  categoryId!: number;
 }

@@ -11,7 +11,6 @@ export type Todo = {
 }
 
 export const useTodoStore = defineStore('todo', () => {
-  // State
   const todos = ref<Todo[]>([])
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -47,27 +46,64 @@ export const useTodoStore = defineStore('todo', () => {
     const clean = title.trim()
     if (!clean) return
 
-    await apolloClient.mutate({
-      mutation: ADD_TODO,
-      variables: { title: clean },
-    })
-    await fetchTodos() // Refresh the list after adding
+    const tempId = `temp-${Date.now()}` 
+    const tempTodo: Todo = {
+      id: tempId,
+      title: clean,
+      is_done: false,
+      created_at: new Date().toISOString()
+    }
+    
+    todos.value.unshift(tempTodo)
+
+    try {
+      await apolloClient.mutate({
+        mutation: ADD_TODO,
+        variables: { title: clean },
+      })
+      await fetchTodos()
+    } catch (e: any) {
+      todos.value = todos.value.filter(t => t.id !== tempId)
+      error.value = 'Failed to add task.'
+    }
   }
 
   async function toggleTodo(todo: Todo) {
-    await apolloClient.mutate({
-      mutation: TOGGLE_TODO,
-      variables: { id: todo.id, done: !todo.is_done },
-    })
-    await fetchTodos() 
+    const target = todos.value.find(t => t.id === todo.id)
+    if (target) {
+      target.is_done = !target.is_done
+    }
+
+    try {
+      await apolloClient.mutate({
+        mutation: TOGGLE_TODO,
+        variables: { id: todo.id, done: target?.is_done ?? !todo.is_done }, 
+      })
+    } catch (e: any) {
+      if (target) target.is_done = !target.is_done
+      error.value = 'Failed to update task.'
+    }
   }
 
   async function deleteTodo(id: string) {
-    await apolloClient.mutate({
-      mutation: DELETE_TODO,
-      variables: { id },
-    })
-    await fetchTodos() 
+    const backupIndex = todos.value.findIndex(t => t.id === id)
+    const backupTodo = todos.value[backupIndex]
+    
+    if (backupIndex !== -1) {
+      todos.value.splice(backupIndex, 1) 
+    }
+
+    try {
+      await apolloClient.mutate({
+        mutation: DELETE_TODO,
+        variables: { id },
+      })
+    } catch (e: any) {
+      if (backupTodo) {
+        todos.value.splice(backupIndex, 0, backupTodo)
+      }
+      error.value = 'Failed to delete task.'
+    }
   }
 
   function startRealtime() {

@@ -42,68 +42,72 @@ export const useTodoStore = defineStore('todo', () => {
     }
   }
 
+  // --- CACHE UPDATE: ADD ---
   async function addTodo(title: string) {
     const clean = title.trim()
     if (!clean) return
 
-    const tempId = `temp-${Date.now()}` 
-    const tempTodo: Todo = {
-      id: tempId,
-      title: clean,
-      is_done: false,
-      created_at: new Date().toISOString()
-    }
-    
-    todos.value.unshift(tempTodo)
+    await apolloClient.mutate({
+      mutation: ADD_TODO,
+      variables: { title: clean },
+      update: (cache, { data }) => {
+        // 1. Get the new todo returned by the mutation
+        const newTodo = data?.insert_todos_one
+        if (!newTodo) return
 
-    try {
-      await apolloClient.mutate({
-        mutation: ADD_TODO,
-        variables: { title: clean },
-      })
-      await fetchTodos()
-    } catch (e: any) {
-      todos.value = todos.value.filter(t => t.id !== tempId)
-      error.value = 'Failed to add task.'
-    }
+        // 2. Read the current list from the cache
+        const existingData = cache.readQuery<{ todos: Todo[] }>({ query: GET_TODOS })
+        
+        // 3. Write the updated list back to the cache
+        if (existingData) {
+          cache.writeQuery({
+            query: GET_TODOS,
+            data: {
+              // Add the new task to the top of the existing list
+              todos: [newTodo, ...existingData.todos],
+            },
+          })
+        }
+      },
+    })
+    // No more fetchTodos()!
   }
 
+  // --- CACHE UPDATE: TOGGLE ---
   async function toggleTodo(todo: Todo) {
-    const target = todos.value.find(t => t.id === todo.id)
-    if (target) {
-      target.is_done = !target.is_done
-    }
-
-    try {
-      await apolloClient.mutate({
-        mutation: TOGGLE_TODO,
-        variables: { id: todo.id, done: target?.is_done ?? !todo.is_done }, 
-      })
-    } catch (e: any) {
-      if (target) target.is_done = !target.is_done
-      error.value = 'Failed to update task.'
-    }
+    await apolloClient.mutate({
+      mutation: TOGGLE_TODO,
+      variables: { id: todo.id, done: !todo.is_done },
+      // MAGIC TRICK: You actually don't need a manual cache update here!
+      // Because your GraphQL mutation returns the 'id' and the updated 'is_done' field, 
+      // Apollo Client is smart enough to automatically find the item in its cache 
+      // with that ID and update the boolean for you.
+    })
+    // No more fetchTodos()!
   }
 
+  // --- CACHE UPDATE: DELETE ---
   async function deleteTodo(id: string) {
-    const backupIndex = todos.value.findIndex(t => t.id === id)
-    const backupTodo = todos.value[backupIndex]
-    
-    if (backupIndex !== -1) {
-      todos.value.splice(backupIndex, 1) 
-    }
-
-    try {
-      await apolloClient.mutate({
-        mutation: DELETE_TODO,
-        variables: { id },
-      })
-    } catch (e: any) {
-      if (backupTodo) {
-        todos.value.splice(backupIndex, 0, backupTodo)
-      }
-      error.value = 'Failed to delete task.'
-    }
+    await apolloClient.mutate({
+      mutation: DELETE_TODO,
+      variables: { id },
+      update: (cache) => {
+        // 1. Read the current list from the cache
+        const existingData = cache.readQuery<{ todos: Todo[] }>({ query: GET_TODOS })
+        
+        // 2. Write the filtered list back to the cache
+        if (existingData) {
+          cache.writeQuery({
+            query: GET_TODOS,
+            data: {
+              // Keep all tasks EXCEPT the one with the deleted ID
+              todos: existingData.todos.filter((t) => t.id !== id),
+            },
+          })
+        }
+      },
+    })
+    // No more fetchTodos()!
   }
 
   function startRealtime() {
